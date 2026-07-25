@@ -1,0 +1,25 @@
+# cf-n8n — n8n workflow engine + Infisical CLI
+# Читает N8N_ENCRYPTION_KEY, N8N_DB_PASSWORD из Infisical.
+
+FROM n8nio/n8n:latest
+
+USER root
+
+# --- Infisical CLI ---
+ARG INFISICAL_VERSION=0.43.114
+RUN apk add --no-cache curl bash ca-certificates \
+    && curl -sSL "https://github.com/Infisical/infisical/releases/download/infisical-cli%2Fv${INFISICAL_VERSION}/infisical_${INFISICAL_VERSION}_linux_amd64.tar.gz" \
+       -o /tmp/inf.tgz \
+    && tar -xzf /tmp/inf.tgz -C /usr/local/bin infisical \
+    && chmod +x /usr/local/bin/infisical \
+    && rm /tmp/inf.tgz \
+    && infisical --version
+
+# --- Wrapper entrypoint ---
+COPY entrypoint.sh /usr/local/bin/cf-entrypoint.sh
+RUN chmod +x /usr/local/bin/cf-entrypoint.sh
+
+USER node
+
+ENTRYPOINT ["/usr/local/bin/cf-entrypoint.sh"]
+CMD ["n8n"]

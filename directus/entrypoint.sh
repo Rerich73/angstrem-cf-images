@@ -48,4 +48,12 @@ export ADMIN_PASSWORD="${DIRECTUS_ADMIN_PASSWORD:?DIRECTUS_ADMIN_PASSWORD not fo
 export PUBLIC_URL="${PUBLIC_URL:-https://cms.factory.angstrem-mebel.pro}"
 
 echo "cf-directus: starting Directus with DB=directus@$DB_HOST:$DB_PORT"
-exec /directus/entrypoint.sh "$@"
+
+# Штатный образ directus/directus:latest использует такой CMD:
+#   sh -c 'node cli.js bootstrap && pm2-runtime start ecosystem.config.cjs'
+# WORKDIR у него /directus.
+cd /directus
+echo "cf-directus: running bootstrap..."
+node cli.js bootstrap
+echo "cf-directus: launching pm2-runtime..."
+exec pm2-runtime start ecosystem.config.cjs

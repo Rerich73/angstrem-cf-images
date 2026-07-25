@@ -7,7 +7,7 @@ FROM postgres:16-alpine
 
 # --- Infisical CLI ---
 # Официальный статический бинарь для Alpine.
-ARG INFISICAL_VERSION=0.43.114
+ARG INFISICAL_VERSION=0.41.90
 RUN apk add --no-cache curl bash ca-certificates \
     && curl -sSL "https://github.com/Infisical/infisical/releases/download/infisical-cli%2Fv${INFISICAL_VERSION}/infisical_${INFISICAL_VERSION}_linux_amd64.tar.gz" \
        -o /tmp/inf.tgz \

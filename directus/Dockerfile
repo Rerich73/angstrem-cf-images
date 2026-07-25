@@ -6,10 +6,9 @@ FROM directus/directus:latest
 USER root
 
 # --- Infisical CLI ---
+# Alpine база, есть wget + tar — обходимся без apk.
 ARG INFISICAL_VERSION=0.41.90
-RUN apk add --no-cache curl bash ca-certificates \
-    && curl -sSL "https://github.com/Infisical/infisical/releases/download/infisical-cli%2Fv${INFISICAL_VERSION}/infisical_${INFISICAL_VERSION}_linux_amd64.tar.gz" \
-       -o /tmp/inf.tgz \
+RUN wget -q -O /tmp/inf.tgz "https://github.com/Infisical/infisical/releases/download/infisical-cli%2Fv${INFISICAL_VERSION}/infisical_${INFISICAL_VERSION}_linux_amd64.tar.gz" \
     && tar -xzf /tmp/inf.tgz -C /usr/local/bin infisical \
     && chmod +x /usr/local/bin/infisical \
     && rm /tmp/inf.tgz \

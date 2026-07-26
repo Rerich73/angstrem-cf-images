@@ -41,5 +41,14 @@ export POSTGRES_PASSWORD="${PG_MAIN_PASSWORD:?PG_MAIN_PASSWORD not found in Infi
 export POSTGRES_USER="postgres"
 export POSTGRES_DB="postgres"
 
-echo "cf-pg-shared: secrets loaded. Starting postgres..."
+echo "cf-pg-shared: secrets loaded."
+
+# ---- Start crond in background for daily pg_dump backups ----
+# crond -f -l 8 = foreground, log level 8 (verbose to stdout).
+# We background it here so postgres can still be PID 1.
+# Runs as postgres user (crontab is at /etc/crontabs/postgres).
+crond -b -l 6
+echo "cf-pg-shared: crond started for /etc/crontabs/postgres (daily backup at 00:00 UTC)."
+
+echo "cf-pg-shared: starting postgres..."
 exec docker-entrypoint.sh "$@"

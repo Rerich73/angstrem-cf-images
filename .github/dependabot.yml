@@ -1,0 +1,89 @@
+# Dependabot конфиг для angstrem-cf-images.
+#
+# Раз в неделю (по понедельникам) проверяет:
+# 1. Base-images (directus/directus, n8nio/n8n, postgres) во всех Dockerfile'ах
+# 2. GitHub Actions в .github/workflows/*
+#
+# При новой версии open'ит PR — я/CI прогоняет билд, если проходит — merge.
+
+version: 2
+
+updates:
+  # === Directus base image ===
+  - package-ecosystem: docker
+    directory: /directus
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Moscow
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "docker"
+      - "directus"
+    commit-message:
+      prefix: "chore(directus)"
+      include: scope
+    reviewers:
+      - Rerich73
+
+  # === n8n base image ===
+  - package-ecosystem: docker
+    directory: /n8n
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Moscow
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "docker"
+      - "n8n"
+    commit-message:
+      prefix: "chore(n8n)"
+      include: scope
+    reviewers:
+      - Rerich73
+
+  # === Postgres base image ===
+  - package-ecosystem: docker
+    directory: /pg
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Moscow
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "docker"
+      - "postgres"
+    commit-message:
+      prefix: "chore(pg)"
+      include: scope
+    reviewers:
+      - Rerich73
+    # Для postgres — только minor/patch, не major (переход 16 → 17 требует ручной миграции)
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+
+  # === GitHub Actions версии ===
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Moscow
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore(actions)"
+      include: scope
+    reviewers:
+      - Rerich73

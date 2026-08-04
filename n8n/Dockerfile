@@ -1,7 +1,7 @@
 # cf-n8n — n8n workflow engine + Infisical CLI
 # Читает N8N_ENCRYPTION_KEY, N8N_DB_PASSWORD из Infisical.
 
-FROM n8nio/n8n:latest
+FROM n8nio/n8n:2.7.5
 
 USER root
 

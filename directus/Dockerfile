@@ -1,7 +1,7 @@
 # cf-directus — Directus 11 + Infisical CLI
 # Читает DIRECTUS_KEY/SECRET/ADMIN_* + DIRECTUS_DB_PASSWORD из Infisical.
 
-FROM directus/directus:latest
+FROM directus/directus:11.17.0
 
 USER root
 

@@ -1,0 +1,135 @@
+name: Build & push images to GHCR
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "directus/**"
+      - "n8n/**"
+      - "pg/**"
+      - ".github/workflows/build-and-push.yml"
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: "Собрать все образы (игнорировать paths)"
+        required: false
+        default: "false"
+
+concurrency:
+  group: ghcr-push-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  detect-changes:
+    name: Detect changed images
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.filter.outputs.images }}
+      any_changed: ${{ steps.filter.outputs.any_changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect which images changed
+        id: filter
+        run: |
+          set -euo pipefail
+
+          FORCE_ALL="${{ github.event.inputs.force_all }}"
+          IMAGES=()
+
+          if [[ "$FORCE_ALL" == "true" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "workflow_dispatch: собираем все образы"
+            IMAGES=("directus" "n8n" "pg")
+          else
+            # Определяем изменённые пути между предыдущим и текущим коммитом
+            CHANGED=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} 2>/dev/null || \
+                      git diff --name-only HEAD^ HEAD)
+
+            echo "Изменённые файлы:"
+            echo "$CHANGED"
+
+            for dir in directus n8n pg; do
+              if echo "$CHANGED" | grep -q "^${dir}/"; then
+                IMAGES+=("$dir")
+              fi
+            done
+
+            # Если изменился сам workflow — пересобираем всё
+            if echo "$CHANGED" | grep -q "^.github/workflows/build-and-push.yml$"; then
+              echo "Изменился workflow — пересобираем все образы"
+              IMAGES=("directus" "n8n" "pg")
+            fi
+          fi
+
+          if [[ ${#IMAGES[@]} -eq 0 ]]; then
+            echo "images=[]" >> "$GITHUB_OUTPUT"
+            echo "any_changed=false" >> "$GITHUB_OUTPUT"
+            echo "Ничего собирать не нужно"
+          else
+            JSON=$(printf '%s\n' "${IMAGES[@]}" | jq -R . | jq -sc .)
+            echo "images=$JSON" >> "$GITHUB_OUTPUT"
+            echo "any_changed=true" >> "$GITHUB_OUTPUT"
+            echo "Будем собирать: $JSON"
+          fi
+
+  build-and-push:
+    name: Build & push ${{ matrix.image }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any_changed == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.detect-changes.outputs.images) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/rerich73/cf-${{ matrix.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long,prefix=sha-
+            type=sha,format=short,prefix=sha-
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.image }}
+          file: ./${{ matrix.image }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      - name: Image summary
+        run: |
+          echo "### Собран образ \`cf-${{ matrix.image }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Теги:**" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "${{ steps.meta.outputs.tags }}" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Pull:** \`docker pull ghcr.io/rerich73/cf-${{ matrix.image }}:latest\`" >> $GITHUB_STEP_SUMMARY

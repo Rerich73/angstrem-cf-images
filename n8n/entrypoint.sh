@@ -57,5 +57,15 @@ export N8N_PROTOCOL="${N8N_PROTOCOL:-https}"
 export N8N_PORT="${N8N_PORT:-5678}"
 export WEBHOOK_URL="${WEBHOOK_URL:-https://n8n.factory.angstrem-mebel.pro/}"
 
+# ---- защита от двойного имени бинаря ----
+# Штатный /docker-entrypoint.sh образа n8nio/n8n делает `exec n8n "$@"`,
+# поэтому первым аргументом должна идти sub-команда (start/worker/webhook),
+# а не слово "n8n". Иначе получаем: Error: Command "n8n" not found.
+if [ "${1:-}" = "n8n" ]; then
+    echo "cf-n8n: отбрасываю лишний аргумент 'n8n' (устаревший CMD)" >&2
+    shift
+fi
+
 echo "cf-n8n: starting n8n with DB=n8n@$DB_POSTGRESDB_HOST:$DB_POSTGRESDB_PORT"
+echo "cf-n8n: exec /docker-entrypoint.sh $*"
 exec /docker-entrypoint.sh "$@"

@@ -21,4 +21,9 @@ RUN chmod +x /usr/local/bin/cf-entrypoint.sh
 USER node
 
 ENTRYPOINT ["/usr/local/bin/cf-entrypoint.sh"]
-CMD ["n8n"]
+
+# ВАЖНО: здесь должна быть SUB-КОМАНДА n8n, а не имя бинаря.
+# cf-entrypoint.sh делает `exec /docker-entrypoint.sh "$@"`, а штатный
+# docker-entrypoint.sh образа n8nio/n8n делает `exec n8n "$@"`.
+# При CMD ["n8n"] получалось `n8n n8n` -> Error: Command "n8n" not found.
+CMD ["start"]

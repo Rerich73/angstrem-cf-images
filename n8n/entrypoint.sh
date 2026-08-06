@@ -27,6 +27,7 @@ if [ -z "$INFISICAL_TOKEN" ]; then
     exit 1
 fi
 echo "cf-n8n: infisical login OK"
+echo "cf-n8n: infisical domain=$INFISICAL_DOMAIN projectId=$INFISICAL_PROJECT_ID"
 
 # ---- export secrets ----
 # Собираем dotenv из двух путей в один tmp-файл, потом source.
@@ -51,6 +52,24 @@ export DB_POSTGRESDB_USER=n8n
 export DB_POSTGRESDB_PASSWORD="${N8N_DB_PASSWORD:?N8N_DB_PASSWORD not found}"
 
 export N8N_ENCRYPTION_KEY="${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY not found}"
+
+# ---- наблюдаемость секретов ----
+# Печатаем длину и 8 символов md5 вместо самих значений — достаточно,
+# чтобы свериться с базой/Infisical, но не раскрывает секрет.
+# Сверка на стороне Postgres:
+#   printf '%s' '<пароль>' | md5sum | cut -c1-8
+secret_fp() {
+    printf '%s' "$1" | md5sum 2>/dev/null | cut -c1-8
+}
+echo "cf-n8n: N8N_DB_PASSWORD len=${#DB_POSTGRESDB_PASSWORD} md5=$(secret_fp "$DB_POSTGRESDB_PASSWORD")"
+echo "cf-n8n: N8N_ENCRYPTION_KEY len=${#N8N_ENCRYPTION_KEY} md5=$(secret_fp "$N8N_ENCRYPTION_KEY")"
+
+# Предупреждаем о символах, которые могут исказиться при dotenv-sourcing.
+case "$DB_POSTGRESDB_PASSWORD" in
+    *[!A-Za-z0-9]*)
+        echo "cf-n8n: WARNING — N8N_DB_PASSWORD содержит не только буквы/цифры; при sourcing dotenv возможно искажение" >&2
+        ;;
+esac
 
 export N8N_HOST="${N8N_HOST:-n8n.factory.angstrem-mebel.pro}"
 export N8N_PROTOCOL="${N8N_PROTOCOL:-https}"

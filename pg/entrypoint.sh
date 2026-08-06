@@ -24,6 +24,7 @@ if [ -z "$INFISICAL_TOKEN" ]; then
     exit 1
 fi
 echo "cf-pg-shared: infisical login OK (token len=${#INFISICAL_TOKEN})"
+echo "cf-pg-shared: infisical domain=$INFISICAL_DOMAIN projectId=$INFISICAL_PROJECT_ID"
 
 INF_TMP=$(mktemp)
 infisical export --projectId="$INFISICAL_PROJECT_ID" --env=prod --path=/db       --format=dotenv --domain="$INFISICAL_DOMAIN" --silent >> "$INF_TMP"
@@ -40,6 +41,23 @@ rm -f "$INF_TMP"
 export POSTGRES_PASSWORD="${PG_MAIN_PASSWORD:?PG_MAIN_PASSWORD not found in Infisical /db}"
 export POSTGRES_USER="postgres"
 export POSTGRES_DB="postgres"
+
+# ---- наблюдаемость секретов ----
+# 8 символов md5 вместо значений — чтобы сверять пароли с cf-n8n /
+# cf-directus без раскрытия секретов в логах.
+# Безопасно при set -u: значение передаётся аргументом с дефолтом.
+secret_info() {
+    _v="${2:-}"
+    if [ -z "$_v" ]; then
+        echo "cf-pg-shared: $1 НЕ НАЙДЕН в Infisical"
+    else
+        echo "cf-pg-shared: $1 len=${#_v} md5=$(printf '%s' "$_v" | md5sum | cut -c1-8)"
+    fi
+    unset _v
+}
+secret_info N8N_DB_PASSWORD "${N8N_DB_PASSWORD:-}"
+secret_info DIRECTUS_DB_PASSWORD "${DIRECTUS_DB_PASSWORD:-}"
+secret_info PG_MAIN_PASSWORD "${PG_MAIN_PASSWORD:-}"
 
 echo "cf-pg-shared: secrets loaded."
 
